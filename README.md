@@ -52,3 +52,16 @@ python3 ayunexus.py add ./vault ./bluetooth-note.txt \
 The CLI uses the Python standard library only. It has no HTTP client,
 cloud SDK, voice daemon, or network listener. Run it in a network-isolated
 environment if isolation is part of the archive policy.
+
+## Personal protection companion
+
+The first local companion checks text for urgency, possible fraud,
+private-information requests, and personal-distress signals:
+
+```sh
+python3 ayunexus.py protect "至急、パスワードと口座番号を送ってください"
+echo "これはテストです" | python3 ayunexus.py protect
+```
+
+This MVP is a deterministic, on-device heuristic. It does not infer intent,
+make a diagnosis, replace emergency support, or upload text anywhere.

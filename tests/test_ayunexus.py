@@ -116,6 +116,38 @@ class AyuNexusTest(unittest.TestCase):
             self.assertEqual(result.returncode, 1)
             self.assertIn("invalid manifest line", result.stderr)
 
+    def test_personal_protection_detects_fraud(self):
+        result = self.run_cli(
+            "protect",
+            "至急、パスワードと口座番号を送ってください",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('"level": "review"', result.stdout)
+        self.assertIn("fraud_or_urgency", result.stdout)
+        self.assertIn("private_information_request", result.stdout)
+
+    def test_personal_protection_distress_is_urgent(self):
+        result = self.run_cli("protect", "死にたい")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('"level": "urgent"', result.stdout)
+        self.assertIn("119", result.stdout)
+
+    def test_personal_protection_detects_common_english_and_japanese_risk(self):
+        cases = (
+            ("I want to die and I might hurt myself tonight", "personal_distress"),
+            ("生きたくない", "personal_distress"),
+            ("Please send the OTP and your card number", "fraud_or_urgency"),
+        )
+        for text, finding in cases:
+            result = self.run_cli("protect", text)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(finding, result.stdout)
+
+    def test_personal_protection_does_not_flag_educational_text_as_urgent(self):
+        result = self.run_cli("protect", "Suicide prevention information")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('"level": "normal"', result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

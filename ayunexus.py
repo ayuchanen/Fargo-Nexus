@@ -139,6 +139,90 @@ def verify_vault(root: Path) -> tuple[int, int]:
     return checked, invalid
 
 
+def protect_text(text: str) -> dict:
+    lowered = text.lower()
+    findings = []
+
+    fraud_terms = (
+        "振込",
+        "送金",
+        "口座",
+        "ワンタイム",
+        "ワンタイムパスワード",
+        "otp",
+        "verification code",
+        "認証コード",
+        "パスワード",
+        "暗証番号",
+        "カード番号",
+        "今すぐ",
+        "至急",
+        "返金",
+        "税金",
+        "逮捕",
+        "bitcoin",
+        "crypto",
+        "urgent",
+    )
+    privacy_terms = (
+        "マイナンバー",
+        "健康保険証",
+        "運転免許",
+        "クレジットカード",
+        "api key",
+        "secret",
+        "password",
+        "パスワード",
+        "card number",
+        "bank account",
+        "口座番号",
+    )
+    distress_terms = (
+        "死にたい",
+        "生きたくない",
+        "消えたい",
+        "もう生き",
+        "自分を傷",
+        "自害",
+        "want to die",
+        "kill myself",
+        "end my life",
+        "hurt myself",
+        "do not want to live",
+        "don't want to live",
+    )
+
+    if any(term in lowered for term in fraud_terms):
+        findings.append("fraud_or_urgency")
+    if any(term in lowered for term in privacy_terms):
+        findings.append("private_information_request")
+    if any(term in lowered for term in distress_terms):
+        findings.append("personal_distress")
+
+    if "personal_distress" in findings:
+        level = "urgent"
+        advice = (
+            "今すぐ一人にならず、信頼できる人や家族に連絡してください。"
+            "緊急の危険がある場合は、現在地の緊急通報番号へ連絡してください。"
+            "日本では119または110です。"
+        )
+    elif findings:
+        level = "review"
+        advice = (
+            "個人情報や送金を急ぐ依頼か確認してください。"
+            "相手を直接確認し、パスワード・暗証番号・口座情報は共有しないでください。"
+        )
+    else:
+        level = "normal"
+        advice = "特別な警告は検知されませんでした。内容の信頼性は別途確認してください。"
+
+    return {
+        "level": level,
+        "findings": findings,
+        "advice": advice,
+    }
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="AyuNexus offline memory vault"
@@ -160,6 +244,11 @@ def build_parser() -> argparse.ArgumentParser:
     subcommands.add_parser("verify", help="verify stored objects").add_argument(
         "root", type=Path
     )
+    protect = subcommands.add_parser(
+        "protect",
+        help="review text locally for fraud, privacy, or distress signals",
+    )
+    protect.add_argument("text", nargs="?", help="text to review")
     return parser
 
 
@@ -186,6 +275,14 @@ def main() -> int:
                 print(f"verification failed: {invalid} invalid object(s)", file=sys.stderr)
                 return 1
             print(f"verification passed: {checked} object(s)")
+        elif args.command == "protect":
+            text = args.text
+            if text is None:
+                text = sys.stdin.read()
+            if not text.strip():
+                raise ValueError("text is empty")
+            result = protect_text(text)
+            print(json.dumps(result, ensure_ascii=False, sort_keys=True))
         return 0
     except (OSError, ValueError, json.JSONDecodeError) as error:
         print(f"error: {error}", file=sys.stderr)
